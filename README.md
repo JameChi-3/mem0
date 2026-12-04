@@ -79,6 +79,10 @@ See the [migration guide](https://docs.mem0.ai/migration/oss-v2-to-v3) for upgra
 - **64.1 on BEAM (1M)** -- production-scale memory evaluation at 1M tokens
 - [Read the full paper](https://mem0.ai/research)
 
+# My Notes
+
+[我的笔记](./mynotes/README.md)
+
 # Introduction
 
 [Mem0](https://mem0.ai) ("mem-zero") enhances AI assistants and agents with an intelligent memory layer, enabling personalized AI interactions. It remembers user preferences, adapts to individual needs, and continuously learns over time—ideal for customer support chatbots, AI assistants, and autonomous systems.

@@ -8,7 +8,7 @@ from typing import Dict, List, Optional, Union
 from mem0.configs.llms.base import BaseLlmConfig
 from mem0.configs.llms.openai import OpenAIConfig
 from mem0.llms.base import LLMBase
-from mem0.llms.openai import OpenAILLM
+from mem0.llms.openai_api import OpenAILLM
 
 # BaseLlmConfig fields copied into OpenAIConfig; the last two may be absent on older mem0.
 _COPIED_FIELDS = ("model", "temperature", "api_key", "max_tokens", "top_p", "top_k", "enable_vision", "vision_details", "http_client_proxies")

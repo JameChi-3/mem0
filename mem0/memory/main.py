@@ -818,6 +818,7 @@ class Memory(MemoryBase):
             raise ValueError(get_temporal_feature_error_message("sync", "add", "timestamp"))
 
         normalized_expiration_date = _normalize_expiration_date(expiration_date)
+        # 检查存在时间的 metadata
         temporal_usage_notice = detect_temporal_usage_from_metadata(metadata)
         processed_metadata, effective_filters = _build_filters_and_metadata(
             user_id=user_id,
@@ -954,6 +955,12 @@ class Memory(MemoryBase):
             custom_instructions=custom_instr,
         )
 
+        m = [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ]
+        print(json.dumps(m, indent=2))
+
         try:
             response = self.llm.generate_response(
                 messages=[
@@ -991,6 +998,7 @@ class Memory(MemoryBase):
             return []
 
         # Phase 3: Batch embed all extracted memory texts
+        # 已经理解
         mem_texts = [m.get("text", "") for m in extracted_memories if m.get("text")]
         try:
             mem_embeddings_list = self.embedding_model.embed_batch(mem_texts, "add")

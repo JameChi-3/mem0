@@ -1,3 +1,7 @@
+# 文档阅读入口
+
+参见 [Mem0 文档中文阅读索引](reading-index.zh-cn.md)：按问题查找文档，浏览分类摘要、推荐阅读路线与完整页面目录。
+
 # Mintlify Starter Kit
 
 Click on `Use this template` to copy the Mintlify starter kit. The starter kit contains examples including

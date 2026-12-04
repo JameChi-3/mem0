@@ -22,11 +22,14 @@ dependencies = [
     "pytz>=2024.1",
     "sqlalchemy>=2.0.31",
     "protobuf>=5.29.6,<7.0.0",
+    "chromadb>=1.5.9",
+    "chroma>=0.2.0",
+    "spacy>=3.7.0",
+    "ollama>=0.6.3",
 ]
 
 [project.optional-dependencies]
 nlp = [
-    "spacy>=3.7.0",
 ]
 vector-stores = [
     "vecs>=0.4.0",
@@ -85,6 +88,29 @@ dev = [
     "isort>=5.13.2",
     "pre-commit>=3.5.0",
 ]
+server = [
+    "alembic>=1.13,<2.0",
+    "anthropic>=0.39,<1.0",
+    "bcrypt==4.0.1",
+    "cryptography>46.0.4",
+    "fastapi==0.115.8",
+    "google-generativeai>=0.8,<1.0",
+    "ollama>=0.6.3",
+    "passlib[bcrypt]>=1.7,<2.0",
+    "posthog>=3.0,<8.0",
+    "psycopg-pool>=3.2.6,<4.0.0",
+    "psycopg[binary]>=3.2.8,<4.0.0",
+    "pydantic[email]==2.10.4",
+    "python-dotenv==1.2.2",
+    "python-jose[cryptography]>=3.3,<4.0",
+    "slowapi>=0.1.9,<1.0",
+    "sqlalchemy>=2.0,<3.0",
+    "uvicorn==0.34.0",
+]
+
+[[tool.uv.index]]
+url = "https://pypi.tuna.tsinghua.edu.cn/simple"
+default = true
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

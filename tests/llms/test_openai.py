@@ -6,7 +6,7 @@ import pytest
 
 from mem0.configs.llms.base import BaseLlmConfig
 from mem0.configs.llms.openai import OpenAIConfig
-from mem0.llms.openai import OpenAILLM
+from mem0.llms.openai_api import OpenAILLM
 
 
 @pytest.fixture
