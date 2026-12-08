@@ -9,6 +9,8 @@ each loading their own copy from disk.
 import logging
 import threading
 
+from mem0.configs.debug import debug_print
+
 logger = logging.getLogger(__name__)
 
 _nlp_full = None
@@ -28,6 +30,7 @@ def _ensure_model_available():
         )
 
     if not spacy.util.is_package("en_core_web_sm"):
+        debug_print("no package [en_core_web_sm] ...")
         logger.info("Downloading spaCy model en_core_web_sm...")
         try:
             from spacy.cli import download
@@ -89,3 +92,9 @@ def get_nlp_lemma():
             _load_failed_lemma = True
             return None
     return _nlp_lemma
+
+
+if __name__ == "__main__":
+    get_nlp_full()
+    get_nlp_lemma()
+

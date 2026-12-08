@@ -48,3 +48,7 @@ def lemmatize_for_bm25(text: str) -> str:
             tokens.append(token.text)
 
     return " ".join(tokens)
+
+
+if __name__ == "__main__":
+    print(lemmatize_for_bm25("hello"))

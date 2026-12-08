@@ -74,6 +74,8 @@ from mem0.utils.scoring import (
 )
 from mem0.vector_stores.base import VectorStoreBase
 
+from mem0.configs.debug import debug_print
+
 # Suppress SWIG deprecation warnings globally
 warnings.filterwarnings("ignore", category=DeprecationWarning, message=".*SwigPy.*")
 warnings.filterwarnings("ignore", category=DeprecationWarning, message=".*swigvarlink.*")
@@ -924,6 +926,7 @@ class Memory(MemoryBase):
         parsed_messages = parse_messages(messages)
 
         # Phase 1: Existing memory retrieval
+        # 搜索存在的memory
         search_filters = {k: v for k, v in filters.items() if k in ("user_id", "agent_id", "run_id") and v}
         query_embedding = self.embedding_model.embed(parsed_messages, "search")
         existing_results = self.vector_store.search(
@@ -959,8 +962,10 @@ class Memory(MemoryBase):
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
         ]
-        print(json.dumps(m, indent=2))
 
+        from mem0.utils.file_utils import file_write_msg, file_write
+        file_write_msg("user_prompt.txt", m)
+    
         try:
             response = self.llm.generate_response(
                 messages=[
@@ -977,6 +982,9 @@ class Memory(MemoryBase):
             logger.error(f"LLM extraction failed: {e}")
             raise LLMError(f"LLM extraction failed: {e}") from e
 
+        # debug_print(f"{response=}")
+        file_write("ai_output.txt",  response)
+
         # Parse response
         try:
             response = remove_code_blocks(response)
@@ -992,13 +1000,17 @@ class Memory(MemoryBase):
             logger.error(f"Error parsing extraction response: {e}")
             extracted_memories = []
 
+        debug_print(f"{extracted_memories=}")
+
+        # 上面是利用 llm 提取需要添加的记忆，生成的新记忆是在 extracted_memories
+
         if not extracted_memories:
             # Save messages even if nothing extracted
             self.db.save_messages(messages, session_scope)
             return []
 
         # Phase 3: Batch embed all extracted memory texts
-        # 已经理解
+        # 获得提取的记忆块的嵌入向量
         mem_texts = [m.get("text", "") for m in extracted_memories if m.get("text")]
         try:
             mem_embeddings_list = self.embedding_model.embed_batch(mem_texts, "add")
@@ -1014,6 +1026,7 @@ class Memory(MemoryBase):
 
         # Phase 4: Per-memory CPU processing + Phase 5: Hash dedup
         # Build set of existing hashes for dedup
+        # 对存在的记忆获得hash
         existing_hashes = set()
         for mem in existing_results:
             h = mem.payload.get("hash") if hasattr(mem, "payload") and mem.payload else None
@@ -1030,11 +1043,14 @@ class Memory(MemoryBase):
             mem_hash = hashlib.md5(text.encode()).hexdigest()
             if mem_hash in existing_hashes or mem_hash in seen_hashes:
                 logger.debug(f"Skipping duplicate memory (hash match): {text[:50]}")
+                # 如果有重复hash就不加入
                 continue
+
             seen_hashes.add(mem_hash)
 
             text_lemmatized = lemmatize_for_bm25(text)
 
+            # 设置加入 meta-data
             memory_id = str(uuid.uuid4())
             mem_metadata = deepcopy(metadata)
             mem_metadata["data"] = text
@@ -1048,11 +1064,14 @@ class Memory(MemoryBase):
 
             records.append((memory_id, text, embed_map[text], mem_metadata))
 
+            debug_print(f"{mem_metadata=}")
+
         if not records:
             self.db.save_messages(messages, session_scope)
             return []
 
         # Phase 6: Batch persist
+        # 插入向量数据库和数据库
         all_vectors = [r[2] for r in records]
         all_ids = [r[0] for r in records]
         all_payloads = [r[3] for r in records]
@@ -1084,6 +1103,7 @@ class Memory(MemoryBase):
             )
 
         # Batch history
+        # 数据库中加入记忆
         history_records = [
             {
                 "memory_id": r[0],
@@ -1106,7 +1126,9 @@ class Memory(MemoryBase):
                     logger.error(f"Failed to add history for {hr['memory_id']}: {e}")
 
         # Phase 7: Batch entity linking
+        # 处理实体链接
         try:
+            # 开始从提取出来的记忆内容 中进行实体提取
             all_texts = [r[1] for r in persisted_records]
             all_entities = extract_entities_batch(all_texts)
 
@@ -1117,6 +1139,7 @@ class Memory(MemoryBase):
                 for entity_type, entity_text in entities:
                     key = self._normalize_entity_text(entity_text)
                     if key in global_entities:
+                        # 如果已经存在就进行合并
                         global_entities[key][2].add(memory_id)
                     else:
                         global_entities[key] = [entity_type, entity_text, {memory_id}]
@@ -1126,6 +1149,7 @@ class Memory(MemoryBase):
                 entity_texts = [global_entities[k][1] for k in ordered_keys]
 
                 # 7b: Single batch embed for all unique entities
+                # 获取实体文本然后进行嵌入
                 try:
                     entity_embeddings = self.embedding_model.embed_batch(entity_texts, "add")
                 except Exception:
@@ -1151,11 +1175,13 @@ class Memory(MemoryBase):
                 # Filter out entities with failed embeddings
                 valid = [(i, k) for i, k in enumerate(ordered_keys) if entity_embeddings[i] is not None]
                 if valid:
+                    # 这里实体存储文本嵌入是可行的
                     valid_indices, valid_keys = zip(*valid)
                     valid_vectors = [entity_embeddings[i] for i in valid_indices]
                     exact_matches = self._existing_entities_by_text(search_filters)
 
                     # 7c: Batch search for existing entities
+                    # 对这里的实体进行搜索 
                     valid_texts = [global_entities[k][1] for k in valid_keys]
                     existing_matches = self.entity_store.search_batch(
                         queries=valid_texts,
@@ -1167,14 +1193,17 @@ class Memory(MemoryBase):
                     # 7d: Separate into inserts vs updates
                     to_insert_vectors, to_insert_ids, to_insert_payloads = [], [], []
                     for j, key in enumerate(valid_keys):
+                        # 遍历全部的实体
                         entity_type, entity_text, memory_ids = global_entities[key]
                         matches = existing_matches[j] if j < len(existing_matches) else []
                         exact_match = exact_matches.get(key)
 
                         semantic_match = matches[0] if matches and matches[0].score >= 0.95 else None
                         match = exact_match or semantic_match
+                        
                         if match:
                             # Update existing entity
+                            # 更新实体中的内容
                             payload = match.payload or {}
                             linked = set(payload.get("linked_memory_ids", []))
                             linked |= memory_ids
@@ -1189,6 +1218,7 @@ class Memory(MemoryBase):
                                 logger.debug(f"Entity update failed for '{entity_text}': {e}")
                         else:
                             # New entity — collect for batch insert
+                            # 出现新的实体
                             to_insert_vectors.append(valid_vectors[j])
                             to_insert_ids.append(str(uuid.uuid4()))
                             to_insert_payloads.append({
@@ -1200,6 +1230,7 @@ class Memory(MemoryBase):
 
                     # 7e: Single batch insert for all new entities
                     if to_insert_vectors:
+                        # 新实体就加入新的实体
                         try:
                             self.entity_store.insert(
                                 vectors=to_insert_vectors,
@@ -1212,6 +1243,7 @@ class Memory(MemoryBase):
             logger.warning(f"Batch entity linking failed: {e}")
 
         # Phase 8: Save messages + return
+        # 最后存储原始消息到数据库
         self.db.save_messages(messages, session_scope)
 
         returned_memories = [
@@ -1766,6 +1798,8 @@ class Memory(MemoryBase):
         # Deduplicate entities (max 8)
         seen = set()
         deduped = []
+
+        # 排除重复的实体
         for entity_type, entity_text in query_entities[:8]:
             key = self._normalize_entity_text(entity_text)
             if key and key not in seen:
